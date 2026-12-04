@@ -342,7 +342,7 @@ BEGIN
       v_blocked := true;
     ELSE
       RAISE;
-    END;
+    END IF;
   END;
   IF NOT v_blocked THEN
     RAISE EXCEPTION 'FAIL: super_admin berhasil menurunkan perannya sendiri!';
@@ -403,7 +403,7 @@ BEGIN
       v_blocked := true;
     ELSE
       RAISE;
-    END;
+    END IF;
   END;
   IF NOT v_blocked THEN
     RAISE EXCEPTION 'FAIL: service_role berhasil menurunkan peran Super Admin aktif terakhir!';
