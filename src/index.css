@@ -1,0 +1,320 @@
+@import "tailwindcss";
+
+:root {
+  /* Palet Utama & Token Warna (DESIGN.md Bagian 2.1) */
+  --color-brand-primary: #023020;
+  --color-brand-secondary: #008000;
+  --color-accent-gold: #FFD700;
+  --color-surface-canvas: #FFFFFF;
+  --color-surface-paper: #F2F3F0;
+  --color-ink-primary: #181A18;
+  --color-ink-muted: #4A4F4A;
+  --color-border-hairline: #D6D9D2;
+  --color-border-control: #757A75;
+
+  /* Warna Status Semantik (DESIGN.md Bagian 2.2) */
+  --color-status-success-text: #006600;
+  --color-status-success-bg: #EDF5ED;
+  --color-status-success-border: #008000;
+
+  --color-status-warning-text: #92400E;
+  --color-status-warning-bg: #FEF6E7;
+  --color-status-warning-border: #B45309;
+
+  --color-status-error-text: #991B1B;
+  --color-status-error-bg: #FDF2F2;
+  --color-status-error-border: #B91C1C;
+
+  --color-status-info-text: #1E405E;
+  --color-status-info-bg: #EEF3F7;
+  --color-status-info-border: #33658A;
+
+  /* Token Warna Interaktif (DESIGN.md Bagian 2.5) */
+  --color-btn-primary-bg: #023020;
+  --color-btn-primary-bg-hover: #034630;
+  --color-btn-primary-bg-active: #012015;
+  --color-btn-primary-text: #FFFFFF;
+  --color-btn-primary-text-hover: #FFFFFF;
+  --color-btn-primary-text-active: #FFFFFF;
+
+  --color-btn-secondary-bg: #FFFFFF;
+  --color-btn-secondary-bg-hover: #E5E7E1;
+  --color-btn-secondary-bg-active: #DCDFD7;
+  --color-btn-secondary-border: #757A75;
+  --color-btn-secondary-border-hover: #023020;
+  --color-btn-secondary-text: #023020;
+  --color-btn-secondary-text-hover: #012015;
+  --color-btn-secondary-text-active: #012015;
+
+  --color-btn-destructive-bg: #B91C1C;
+  --color-btn-destructive-bg-hover: #991B1B;
+  --color-btn-destructive-bg-active: #7F1D1D;
+  --color-btn-destructive-text: #FFFFFF;
+  --color-btn-destructive-text-hover: #FFFFFF;
+  --color-btn-destructive-text-active: #FFFFFF;
+
+  --color-btn-disabled-bg: #E4E6E0;
+  --color-btn-disabled-border: #B0B4AC;
+  --color-btn-disabled-text: #5C615C;
+
+  --color-link-default: #008000;
+  --color-link-hover: #006600;
+  --color-link-active: #004D00;
+  --color-surface-interactive-hover: #E5E7E1;
+  --color-surface-interactive-active: #DCDFD7;
+  --color-dark-accent-hover: #E5C200;
+
+  --color-focus-ring-on-light: #008000;
+  --color-focus-ring-on-brand: #FFD700;
+
+  /* Skala Dasar Spacing (DESIGN.md Bagian 4.2) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-24: 6rem;
+
+  /* Token Semantik Layout */
+  --space-section-y: var(--space-12);
+  --space-section-y-large: var(--space-16);
+  --container-max-width: 75rem;
+  --container-padding-x: var(--space-4);
+  --layout-grid-gap: var(--space-6);
+  --layout-prose-max-width: 68ch;
+  --touch-target-min: 2.75rem;
+
+  /* Border Radius Terkendali (DESIGN.md Bagian 4.3) */
+  --radius-none: 0px;
+  --radius-media: 0.125rem;
+  --radius-control: 0.25rem;
+  --radius-overlay: 0.375rem;
+
+  /* Lapisan Z-Index (DESIGN.md Bagian 4.4) */
+  --z-base: 0;
+  --z-sticky: 100;
+  --z-dropdown: 200;
+  --z-drawer-backdrop: 300;
+  --z-drawer: 310;
+  --z-modal-backdrop: 400;
+  --z-modal: 410;
+  --z-lightbox: 500;
+  --z-toast: 600;
+  --z-skip-link: 700;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --space-section-y: var(--space-16);
+    --space-section-y-large: var(--space-16);
+    --container-padding-x: var(--space-6);
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --space-section-y: var(--space-16);
+    --space-section-y-large: var(--space-24);
+    --container-padding-x: var(--space-8);
+    --layout-grid-gap: var(--space-8);
+  }
+}
+
+/* Light Mode Only (DESIGN.md Bagian 2.4) */
+html {
+  color-scheme: light;
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  color: var(--color-ink-primary);
+  background-color: var(--color-surface-canvas);
+  scroll-padding-top: 5.5rem;
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.6;
+  color: var(--color-ink-primary);
+  background-color: var(--color-surface-canvas);
+  overflow-x: hidden;
+}
+
+/* Tipografi Editorial */
+h1, h2, h3, .font-display {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+}
+
+.font-serif-editorial {
+  font-family: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Container Utilitas */
+.site-container {
+  width: 100%;
+  max-width: var(--container-max-width);
+  margin-inline: auto;
+  padding-inline: var(--container-padding-x);
+}
+
+/* Focus Ring Aksesibel (WCAG 2.2 AA) */
+:focus-visible {
+  outline: 2px solid var(--color-focus-ring-on-light);
+  outline-offset: 2px;
+}
+
+.on-brand :focus-visible,
+.focus-on-brand:focus-visible {
+  outline: 2px solid var(--color-focus-ring-on-brand);
+  outline-offset: 2px;
+}
+
+/* Skip Link */
+.skip-link {
+  position: fixed;
+  top: -100%;
+  left: var(--space-4);
+  z-index: var(--z-skip-link);
+  background-color: var(--color-brand-primary);
+  color: var(--color-btn-primary-text);
+  padding: 0.75rem 1.25rem;
+  border-radius: var(--radius-control);
+  font-weight: 600;
+  text-decoration: none;
+  min-height: var(--touch-target-min);
+  display: inline-flex;
+  align-items: center;
+}
+
+.skip-link:focus {
+  top: var(--space-4);
+  outline: 2px solid var(--color-focus-ring-on-brand);
+  outline-offset: 2px;
+}
+
+/* Editorial Prose (Source Serif 4, max 68ch) */
+.editorial-prose {
+  font-family: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  font-size: 1.0625rem;
+  line-height: 1.7;
+  color: var(--color-ink-primary);
+  max-width: var(--layout-prose-max-width);
+}
+
+@media (min-width: 1024px) {
+  .editorial-prose {
+    font-size: 1.125rem;
+  }
+}
+
+.editorial-prose > * + * {
+  margin-top: 1.25em;
+}
+
+.editorial-prose h2 {
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--color-ink-primary);
+  margin-top: 2.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.editorial-prose h3 {
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--color-ink-primary);
+  margin-top: 1.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.editorial-prose p {
+  margin-bottom: 1.125rem;
+}
+
+.editorial-prose a {
+  color: var(--color-link-default);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.editorial-prose a:hover {
+  color: var(--color-link-hover);
+}
+
+.editorial-prose a:active {
+  color: var(--color-link-active);
+}
+
+.editorial-prose ul,
+.editorial-prose ol {
+  padding-left: 1.5rem;
+  margin-bottom: 1.25rem;
+}
+
+.editorial-prose ul {
+  list-style-type: disc;
+}
+
+.editorial-prose ol {
+  list-style-type: decimal;
+}
+
+.editorial-prose li + li {
+  margin-top: 0.5rem;
+}
+
+.editorial-prose blockquote {
+  background-color: var(--color-surface-paper);
+  border-left: 3px solid var(--color-brand-primary);
+  padding: 1rem 1.25rem;
+  margin-block: 1.5rem;
+  font-style: italic;
+  color: var(--color-ink-primary);
+}
+
+.editorial-prose figure {
+  margin-block: 1.75rem;
+}
+
+.editorial-prose img {
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-media);
+  display: block;
+}
+
+.editorial-prose figcaption {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--color-ink-muted);
+  margin-top: 0.5rem;
+}
+
+/* Preferensi Gerak Terbatas (WCAG 2.2) */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

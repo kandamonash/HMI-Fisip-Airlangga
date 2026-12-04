@@ -1,0 +1,6 @@
+{
+  "name": "HMI Komisariat FISIP Universitas Airlangga",
+  "description": "Portal resmi publikasi, agenda kegiatan, dokumentasi, dan informasi kelembagaan Himpunan Mahasiswa Islam (HMI) Komisariat FISIP Universitas Airlangga.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
