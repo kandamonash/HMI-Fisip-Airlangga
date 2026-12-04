@@ -1,32 +1,6 @@
 import { requireSupabase } from '@/src/lib/supabase';
-import type { ActivityLog, ActivityModule, PaginatedResult } from '@/src/types/models';
-
-export interface RecordLogInput {
-  actorId: string;
-  actorName: string;
-  actionType: string;
-  moduleName: ActivityModule;
-  targetId?: string | null;
-  targetLabel?: string | null;
-  summary: string;
-}
-
-export async function recordActivityLog(input: RecordLogInput): Promise<void> {
-  const supabase = requireSupabase();
-  const { error } = await supabase.from('activity_logs').insert({
-    actor_id: input.actorId,
-    actor_name: input.actorName,
-    action_type: input.actionType,
-    module_name: input.moduleName,
-    target_id: input.targetId ?? null,
-    target_label: input.targetLabel ?? null,
-    summary: input.summary,
-  });
-
-  if (error) {
-    console.warn('Gagal mencatat log aktivitas:', error.message);
-  }
-}
+import { sanitizeSearchTerm } from '@/src/lib/validation';
+import type { ActivityLog, PaginatedResult } from '@/src/types/models';
 
 export interface ListLogsParams {
   page?: number;
@@ -38,6 +12,10 @@ export interface ListLogsParams {
   dateTo?: string;
 }
 
+/**
+ * Membaca log aktivitas yang tercatat secara atomik melalui trigger database & Edge Function.
+ * Pencatatan langsung dari klien dinonaktifkan demi integritas audit.
+ */
 export async function listActivityLogs(
   params: ListLogsParams = {}
 ): Promise<PaginatedResult<ActivityLog>> {
@@ -59,8 +37,10 @@ export async function listActivityLogs(
     query = query.eq('actor_id', params.actorId);
   }
   if (params.search?.trim()) {
-    const term = params.search.trim();
-    query = query.or(`summary.ilike.%${term}%,target_label.ilike.%${term}%`);
+    const term = sanitizeSearchTerm(params.search);
+    if (term) {
+      query = query.or(`summary.ilike.%${term}%,target_label.ilike.%${term}%`);
+    }
   }
   if (params.dateFrom) {
     query = query.gte('created_at', `${params.dateFrom}T00:00:00`);

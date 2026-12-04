@@ -15,6 +15,7 @@ import type { Agenda, AgendaStatus } from '@/src/types/models';
 const ARCHIVE_PAGE_SIZE = 10;
 
 function getAgendaStatusBadge(status: AgendaStatus): { label: string; tone: StatusTone } {
+  if (status === 'draft') return { label: 'Draf', tone: 'warning' };
   if (status === 'scheduled') return { label: 'Terjadwal', tone: 'success' };
   if (status === 'cancelled') return { label: 'Dibatalkan', tone: 'error' };
   return { label: 'Selesai', tone: 'neutral' };
@@ -50,6 +51,7 @@ export function AgendaListPage() {
         page: 1,
         pageSize: 200,
         status: activeStatus,
+        publishedOnly: true,
         search: activeQuery,
         sortAsc: true,
       });

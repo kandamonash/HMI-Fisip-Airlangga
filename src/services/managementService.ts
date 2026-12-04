@@ -1,5 +1,4 @@
 import { requireSupabase } from '@/src/lib/supabase';
-import { recordActivityLog } from '@/src/services/activityLogService';
 import { deleteMediaFile } from '@/src/services/storageService';
 import type {
   AdminProfile,
@@ -58,7 +57,7 @@ export interface UpsertPeriodInput {
 
 export async function saveManagementPeriod(
   input: UpsertPeriodInput,
-  actor: AdminProfile
+  _actor?: AdminProfile
 ): Promise<ManagementPeriod> {
   const supabase = requireSupabase();
   const payload = {
@@ -101,18 +100,8 @@ export async function saveManagementPeriod(
   }
 
   if (input.set_active) {
-    await activateManagementPeriod(saved, actor);
+    await activateManagementPeriod(saved);
     saved.is_active = true;
-  } else {
-    await recordActivityLog({
-      actorId: actor.id,
-      actorName: actor.full_name,
-      actionType: input.id ? 'UPDATE' : 'CREATE',
-      moduleName: 'kepengurusan',
-      targetId: saved.id,
-      targetLabel: saved.period_range,
-      summary: `${input.id ? 'Memperbarui' : 'Menambahkan'} periode kepengurusan: "${saved.period_range}"`,
-    });
   }
 
   return saved;
@@ -120,7 +109,7 @@ export async function saveManagementPeriod(
 
 export async function activateManagementPeriod(
   period: ManagementPeriod,
-  actor: AdminProfile
+  _actor?: AdminProfile
 ): Promise<void> {
   const supabase = requireSupabase();
   const { error } = await supabase.rpc('activate_management_period', {
@@ -128,21 +117,11 @@ export async function activateManagementPeriod(
   });
 
   if (error) throw new Error(error.message);
-
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: 'ACTIVATE_PERIOD',
-    moduleName: 'kepengurusan',
-    targetId: period.id,
-    targetLabel: period.period_range,
-    summary: `Menetapkan periode kepengurusan aktif: "${period.period_range}"`,
-  });
 }
 
 export async function deleteManagementPeriod(
   period: ManagementPeriod,
-  actor: AdminProfile
+  _actor?: AdminProfile
 ): Promise<void> {
   const supabase = requireSupabase();
   const { error } = await supabase.from('management_periods').delete().eq('id', period.id);
@@ -154,16 +133,6 @@ export async function deleteManagementPeriod(
     }
     throw new Error(error.message);
   }
-
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: 'DELETE',
-    moduleName: 'kepengurusan',
-    targetId: period.id,
-    targetLabel: period.period_range,
-    summary: `Menghapus periode kepengurusan: "${period.period_range}"`,
-  });
 }
 
 export interface UpsertMemberInput {
@@ -180,7 +149,7 @@ export interface UpsertMemberInput {
 
 export async function saveManagementMember(
   input: UpsertMemberInput,
-  actor: AdminProfile
+  _actor?: AdminProfile
 ): Promise<ManagementMember> {
   const supabase = requireSupabase();
   const payload = {
@@ -195,6 +164,12 @@ export async function saveManagementMember(
   };
 
   if (input.id) {
+    const { data: previousRow } = await supabase
+      .from('management_members')
+      .select('photo_path')
+      .eq('id', input.id)
+      .maybeSingle();
+
     const { data, error } = await supabase
       .from('management_members')
       .update(payload)
@@ -204,15 +179,10 @@ export async function saveManagementMember(
 
     if (error) throw new Error(error.message);
 
-    await recordActivityLog({
-      actorId: actor.id,
-      actorName: actor.full_name,
-      actionType: 'UPDATE',
-      moduleName: 'kepengurusan',
-      targetId: data.id,
-      targetLabel: data.full_name,
-      summary: `Memperbarui data pengurus: "${data.full_name}" (${data.position_title})`,
-    });
+    const oldPhotoPath = previousRow?.photo_path as string | null | undefined;
+    if (oldPhotoPath && oldPhotoPath !== payload.photo_path) {
+      await deleteMediaFile(oldPhotoPath);
+    }
 
     return data as ManagementMember;
   }
@@ -224,24 +194,13 @@ export async function saveManagementMember(
     .single();
 
   if (error) throw new Error(error.message);
-
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: 'CREATE',
-    moduleName: 'kepengurusan',
-    targetId: data.id,
-    targetLabel: data.full_name,
-    summary: `Menambahkan pengurus: "${data.full_name}" (${data.position_title})`,
-  });
-
   return data as ManagementMember;
 }
 
 export async function updateMemberOrder(
   member: ManagementMember,
   newOrder: number,
-  actor: AdminProfile
+  _actor?: AdminProfile
 ): Promise<void> {
   const supabase = requireSupabase();
   const { error } = await supabase
@@ -250,35 +209,15 @@ export async function updateMemberOrder(
     .eq('id', member.id);
 
   if (error) throw new Error(error.message);
-
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: 'REORDER',
-    moduleName: 'kepengurusan',
-    targetId: member.id,
-    targetLabel: member.full_name,
-    summary: `Mengubah urutan tampil pengurus: "${member.full_name}" ke posisi ${Math.max(1, newOrder)}`,
-  });
 }
 
 export async function deleteManagementMember(
   member: ManagementMember,
-  actor: AdminProfile
+  _actor?: AdminProfile
 ): Promise<void> {
   const supabase = requireSupabase();
   const { error } = await supabase.from('management_members').delete().eq('id', member.id);
   if (error) throw new Error(error.message);
 
   await deleteMediaFile(member.photo_path);
-
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: 'DELETE',
-    moduleName: 'kepengurusan',
-    targetId: member.id,
-    targetLabel: member.full_name,
-    summary: `Menghapus pengurus: "${member.full_name}"`,
-  });
 }

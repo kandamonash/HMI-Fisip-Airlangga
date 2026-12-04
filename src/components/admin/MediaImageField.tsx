@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Trash2, Upload } from 'lucide-react';
 import { Button } from '@/src/components/ui/Button';
 import { FormField, TextInput } from '@/src/components/ui/FormControls';
-import { uploadMediaFile, type MediaFolder } from '@/src/services/storageService';
+import { deleteMediaFile, uploadMediaFile, type MediaFolder } from '@/src/services/storageService';
 
 interface MediaImageFieldProps {
   id: string;
@@ -29,6 +29,7 @@ export function MediaImageField({
   folder,
   aspectRatio = '16/9',
   imageUrl,
+  imagePath,
   altText = '',
   caption = '',
   requireAlt = false,
@@ -41,24 +42,43 @@ export function MediaImageField({
   altError,
 }: MediaImageFieldProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const tempUploadedPathsRef = useRef<Set<string>>(new Set());
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+
+  const cleanupTempPath = async (pathToClean: string | null) => {
+    if (!pathToClean || !tempUploadedPathsRef.current.has(pathToClean)) return;
+    tempUploadedPathsRef.current.delete(pathToClean);
+    await deleteMediaFile(pathToClean);
+  };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
 
+    const previousTempPath = imagePath;
     setUploading(true);
     setUploadError(null);
     try {
       const uploaded = await uploadMediaFile(file, folder);
+      tempUploadedPathsRef.current.add(uploaded.path);
       onChangeImage({ url: uploaded.publicUrl, path: uploaded.path });
+      if (previousTempPath && previousTempPath !== uploaded.path) {
+        void cleanupTempPath(previousTempPath);
+      }
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Gagal mengunggah gambar.');
     } finally {
       setUploading(false);
     }
+  };
+
+  const handleClearImage = () => {
+    if (imagePath) {
+      void cleanupTempPath(imagePath);
+    }
+    onChangeImage({ url: null, path: null });
   };
 
   const ratioClass =
@@ -93,7 +113,7 @@ export function MediaImageField({
               variant="secondary"
               size="sm"
               disabled={uploading}
-              onClick={() => onChangeImage({ url: null, path: null })}
+              onClick={handleClearImage}
               className="text-[var(--color-status-error-text)]"
             >
               <Trash2 className="w-4 h-4" aria-hidden="true" />

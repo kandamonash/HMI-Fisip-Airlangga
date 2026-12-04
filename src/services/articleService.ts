@@ -1,6 +1,6 @@
 import { requireSupabase } from '@/src/lib/supabase';
 import { sanitizeEditorialHtml } from '@/src/lib/sanitize';
-import { recordActivityLog } from '@/src/services/activityLogService';
+import { sanitizeSearchTerm } from '@/src/lib/validation';
 import { deleteMediaFile } from '@/src/services/storageService';
 import type {
   AdminProfile,
@@ -70,8 +70,10 @@ export async function listArticles(
     query = query.eq('category_id', categoryFilterId);
   }
   if (params.search?.trim()) {
-    const term = params.search.trim();
-    query = query.or(`title.ilike.%${term}%,excerpt.ilike.%${term}%`);
+    const term = sanitizeSearchTerm(params.search);
+    if (term) {
+      query = query.or(`title.ilike.%${term}%,excerpt.ilike.%${term}%`);
+    }
   }
 
   const { data, count, error } = await query.range(from, to);
@@ -179,6 +181,12 @@ export async function saveArticle(
   };
 
   if (input.id) {
+    const { data: previousRow } = await supabase
+      .from('articles')
+      .select('cover_image_path')
+      .eq('id', input.id)
+      .maybeSingle();
+
     const { data, error } = await supabase
       .from('articles')
       .update(payload)
@@ -193,15 +201,10 @@ export async function saveArticle(
       throw new Error(error.message);
     }
 
-    await recordActivityLog({
-      actorId: actor.id,
-      actorName: actor.full_name,
-      actionType: input.status === 'published' ? 'PUBLISH' : 'UPDATE',
-      moduleName: 'artikel',
-      targetId: data.id,
-      targetLabel: data.title,
-      summary: `${input.status === 'published' ? 'Menyunting/menerbitkan' : 'Menyimpan draf'} artikel: "${data.title}"`,
-    });
+    const oldCoverPath = previousRow?.cover_image_path as string | null | undefined;
+    if (oldCoverPath && oldCoverPath !== payload.cover_image_path) {
+      await deleteMediaFile(oldCoverPath);
+    }
 
     return data as Article;
   }
@@ -219,23 +222,13 @@ export async function saveArticle(
     throw new Error(error.message);
   }
 
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: input.status === 'published' ? 'PUBLISH' : 'CREATE',
-    moduleName: 'artikel',
-    targetId: data.id,
-    targetLabel: data.title,
-    summary: `${input.status === 'published' ? 'Menerbitkan' : 'Membuat draf'} artikel: "${data.title}"`,
-  });
-
   return data as Article;
 }
 
 export async function toggleArticleStatus(
   article: Article,
   nextStatus: ArticleStatus,
-  actor: AdminProfile
+  _actor?: AdminProfile
 ): Promise<Article> {
   const supabase = requireSupabase();
   const { data, error } = await supabase
@@ -250,34 +243,13 @@ export async function toggleArticleStatus(
     .single();
 
   if (error) throw new Error(error.message);
-
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: nextStatus === 'published' ? 'PUBLISH' : 'UNPUBLISH',
-    moduleName: 'artikel',
-    targetId: article.id,
-    targetLabel: article.title,
-    summary: `${nextStatus === 'published' ? 'Menerbitkan' : 'Menarik ke draf'} artikel: "${article.title}"`,
-  });
-
   return data as Article;
 }
 
-export async function deleteArticle(article: Article, actor: AdminProfile): Promise<void> {
+export async function deleteArticle(article: Article, _actor?: AdminProfile): Promise<void> {
   const supabase = requireSupabase();
   const { error } = await supabase.from('articles').delete().eq('id', article.id);
   if (error) throw new Error(error.message);
 
   await deleteMediaFile(article.cover_image_path);
-
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: 'DELETE',
-    moduleName: 'artikel',
-    targetId: article.id,
-    targetLabel: article.title,
-    summary: `Menghapus artikel: "${article.title}"`,
-  });
 }

@@ -1,6 +1,6 @@
 import { requireSupabase } from '@/src/lib/supabase';
 import { sanitizeEditorialHtml } from '@/src/lib/sanitize';
-import { recordActivityLog } from '@/src/services/activityLogService';
+import { deleteMediaFile } from '@/src/services/storageService';
 import type { AdminProfile, SiteSettings, SocialLinkItem } from '@/src/types/models';
 
 export interface UpdateSiteIdentityInput {
@@ -26,9 +26,18 @@ export interface UpdateProfileContentInput {
 
 export async function updateSiteIdentitySettings(
   input: UpdateSiteIdentityInput,
-  actor: AdminProfile
+  _actor?: AdminProfile
 ): Promise<SiteSettings> {
   const supabase = requireSupabase();
+
+  const { data: previousRow } = await supabase
+    .from('site_settings')
+    .select('home_hero_image_path')
+    .eq('id', 1)
+    .maybeSingle();
+
+  const nextHeroPath = input.home_hero_image_path || null;
+
   const { data, error } = await supabase
     .from('site_settings')
     .update({
@@ -36,7 +45,7 @@ export async function updateSiteIdentitySettings(
       official_logo_url: input.official_logo_url?.trim() || null,
       home_statement: input.home_statement?.trim() || null,
       home_hero_image_url: input.home_hero_image_url || null,
-      home_hero_image_path: input.home_hero_image_path || null,
+      home_hero_image_path: nextHeroPath,
       home_hero_image_alt: input.home_hero_image_url ? input.home_hero_image_alt?.trim() || null : null,
       secretariat_address: input.secretariat_address?.trim() || null,
       service_hours: input.service_hours?.trim() || null,
@@ -52,22 +61,17 @@ export async function updateSiteIdentitySettings(
 
   if (error) throw new Error(error.message);
 
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: 'UPDATE_SITE_SETTINGS',
-    moduleName: 'pengaturan',
-    targetId: '1',
-    targetLabel: 'Identitas & Kontak Situs',
-    summary: 'Memperbarui pengaturan identitas, kontak, dan media sosial situs',
-  });
+  const oldHeroPath = previousRow?.home_hero_image_path as string | null | undefined;
+  if (oldHeroPath && oldHeroPath !== nextHeroPath) {
+    await deleteMediaFile(oldHeroPath);
+  }
 
   return data as SiteSettings;
 }
 
 export async function updateProfilePageContent(
   input: UpdateProfileContentInput,
-  actor: AdminProfile
+  _actor?: AdminProfile
 ): Promise<SiteSettings> {
   const supabase = requireSupabase();
   const { data, error } = await supabase
@@ -88,16 +92,5 @@ export async function updateProfilePageContent(
     .single();
 
   if (error) throw new Error(error.message);
-
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: 'UPDATE_PROFILE_CONTENT',
-    moduleName: 'pengaturan',
-    targetId: '1',
-    targetLabel: 'Konten Halaman /profil',
-    summary: 'Memperbarui naskah Profil, Sejarah, dan Visi-Misi organisasi',
-  });
-
   return data as SiteSettings;
 }

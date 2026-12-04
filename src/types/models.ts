@@ -42,7 +42,7 @@ export interface Article {
   updated_at: string;
 }
 
-export type AgendaStatus = 'scheduled' | 'completed' | 'cancelled';
+export type AgendaStatus = 'draft' | 'scheduled' | 'completed' | 'cancelled';
 
 export interface Agenda {
   id: string;

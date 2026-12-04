@@ -140,21 +140,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setSession(data.session);
       setProfile(loadedProfile);
 
-      // Catat waktu masuk terakhir & log aktivitas nyata
-      await supabase
-        .from('admin_profiles')
-        .update({ last_login_at: new Date().toISOString() })
-        .eq('id', loadedProfile.id);
-
-      await supabase.from('activity_logs').insert({
-        actor_id: loadedProfile.id,
-        actor_name: loadedProfile.full_name,
-        action_type: 'LOGIN',
-        module_name: 'auth',
-        target_id: loadedProfile.id,
-        target_label: loadedProfile.email,
-        summary: `Masuk ke portal administrator: "${loadedProfile.full_name}"`,
+      // Catat waktu masuk terakhir & log autentikasi terverifikasi melalui RPC database
+      const { error: rpcError } = await supabase.rpc('record_auth_activity', {
+        p_action: 'LOGIN',
       });
+      if (rpcError) {
+        console.warn('Gagal mencatat aktivitas masuk:', rpcError.message);
+      }
     },
     [fetchAdminProfile]
   );
@@ -162,15 +154,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(async () => {
     if (!supabase) return;
     if (profile) {
-      await supabase.from('activity_logs').insert({
-        actor_id: profile.id,
-        actor_name: profile.full_name,
-        action_type: 'LOGOUT',
-        module_name: 'auth',
-        target_id: profile.id,
-        target_label: profile.email,
-        summary: `Keluar dari portal administrator: "${profile.full_name}"`,
+      const { error: rpcError } = await supabase.rpc('record_auth_activity', {
+        p_action: 'LOGOUT',
       });
+      if (rpcError) {
+        console.warn('Gagal mencatat aktivitas keluar:', rpcError.message);
+      }
     }
     await supabase.auth.signOut();
     setSession(null);

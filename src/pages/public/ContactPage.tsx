@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Button } from '@/src/components/ui/Button';
 import { FormField, TextArea, TextInput } from '@/src/components/ui/FormControls';
 import { AlertBanner } from '@/src/components/ui/StateBlocks';
@@ -8,6 +8,29 @@ import { PublicLayout } from '@/src/layouts/PublicLayout';
 import { isSafeUrl } from '@/src/lib/sanitize';
 import { isValidEmail } from '@/src/lib/validation';
 import { submitContactMessage } from '@/src/services/contactService';
+
+interface TurnstileApi {
+  render: (
+    container: HTMLElement,
+    options: {
+      sitekey: string;
+      callback: (token: string) => void;
+      'expired-callback'?: () => void;
+      'error-callback'?: () => void;
+      theme?: 'light' | 'dark' | 'auto';
+    }
+  ) => string;
+  reset: (widgetId?: string) => void;
+  remove?: (widgetId?: string) => void;
+}
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+  }
+}
+
+const TURNSTILE_SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY || '').trim();
 
 interface ContactErrors {
   sender_name?: string;
@@ -24,6 +47,7 @@ export function ContactPage() {
   const [subject, setSubject] = useState('');
   const [messageBody, setMessageBody] = useState('');
   const [honeypot, setHoneypot] = useState('');
+  const [captchaToken, setCaptchaToken] = useState('');
 
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<ContactErrors>({});
@@ -35,6 +59,58 @@ export function ContactPage() {
   const emailRef = useRef<HTMLInputElement>(null);
   const subjectRef = useRef<HTMLInputElement>(null);
   const messageRef = useRef<HTMLTextAreaElement>(null);
+  const turnstileRef = useRef<HTMLDivElement>(null);
+  const turnstileWidgetIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!TURNSTILE_SITE_KEY || typeof window === 'undefined') return;
+
+    let active = true;
+    const renderWidget = () => {
+      if (!active || !turnstileRef.current || !window.turnstile) return;
+      if (turnstileWidgetIdRef.current) return;
+      turnstileWidgetIdRef.current = window.turnstile.render(turnstileRef.current, {
+        sitekey: TURNSTILE_SITE_KEY,
+        theme: 'light',
+        callback: (token: string) => setCaptchaToken(token),
+        'expired-callback': () => setCaptchaToken(''),
+        'error-callback': () => setCaptchaToken(''),
+      });
+    };
+
+    if (window.turnstile) {
+      renderWidget();
+      return;
+    }
+
+    const existingScript = document.querySelector<HTMLScriptElement>(
+      'script[data-turnstile-script="true"]'
+    );
+    if (existingScript) {
+      existingScript.addEventListener('load', renderWidget);
+      return () => {
+        active = false;
+        existingScript.removeEventListener('load', renderWidget);
+      };
+    }
+
+    const script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    script.async = true;
+    script.defer = true;
+    script.dataset.turnstileScript = 'true';
+    script.addEventListener('load', renderWidget);
+    document.head.appendChild(script);
+
+    return () => {
+      active = false;
+      script.removeEventListener('load', renderWidget);
+      if (turnstileWidgetIdRef.current && window.turnstile?.remove) {
+        window.turnstile.remove(turnstileWidgetIdRef.current);
+        turnstileWidgetIdRef.current = null;
+      }
+    };
+  }, []);
 
   const validateAll = (values = { senderName, senderEmail, subject, messageBody }): ContactErrors => {
     const next: ContactErrors = {};
@@ -75,6 +151,11 @@ export function ContactPage() {
       return;
     }
 
+    if (TURNSTILE_SITE_KEY && !captchaToken) {
+      setSubmitError('Mohon selesaikan verifikasi keamanan terlebih dahulu.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       await submitContactMessage({
@@ -83,12 +164,14 @@ export function ContactPage() {
         subject,
         message_body: messageBody,
         honeypot,
+        captcha_token: captchaToken || undefined,
       });
       setSubmitSuccess(true);
       setSenderName('');
       setSenderEmail('');
       setSubject('');
       setMessageBody('');
+      setCaptchaToken('');
       setTouched({});
       setErrors({});
     } catch (err) {
@@ -98,7 +181,11 @@ export function ContactPage() {
           ? err.message
           : 'Gagal mengirim pesan. Silakan periksa koneksi Anda dan coba kembali.'
       );
+      setCaptchaToken('');
     } finally {
+      if (TURNSTILE_SITE_KEY && turnstileWidgetIdRef.current && window.turnstile) {
+        window.turnstile.reset(turnstileWidgetIdRef.current);
+      }
       setSubmitting(false);
     }
   };
@@ -353,6 +440,12 @@ export function ContactPage() {
                     onBlur={() => handleBlur('message_body')}
                   />
                 </FormField>
+
+                {TURNSTILE_SITE_KEY && (
+                  <div className="pt-1">
+                    <div ref={turnstileRef} aria-label="Verifikasi keamanan formulir" />
+                  </div>
+                )}
 
                 <div className="pt-2">
                   <Button type="submit" variant="primary" disabled={submitting}>

@@ -14,6 +14,7 @@ import { getAgendaBySlug } from '@/src/services/agendaService';
 import type { Agenda, AgendaStatus } from '@/src/types/models';
 
 function getStatusDisplay(status: AgendaStatus): { label: string; tone: StatusTone } {
+  if (status === 'draft') return { label: 'Draf', tone: 'warning' };
   if (status === 'scheduled') return { label: 'Terjadwal', tone: 'success' };
   if (status === 'cancelled') return { label: 'Dibatalkan', tone: 'error' };
   return { label: 'Selesai', tone: 'neutral' };
@@ -39,7 +40,7 @@ export function AgendaDetailPage() {
     setError(null);
     setNotFound(false);
     try {
-      const data = await getAgendaBySlug(slug);
+      const data = await getAgendaBySlug(slug, true);
       if (!data) {
         setNotFound(true);
         return;

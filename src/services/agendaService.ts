@@ -1,11 +1,12 @@
 import { requireSupabase } from '@/src/lib/supabase';
-import { recordActivityLog } from '@/src/services/activityLogService';
+import { sanitizeSearchTerm } from '@/src/lib/validation';
 import type { AdminProfile, Agenda, AgendaStatus, PaginatedResult } from '@/src/types/models';
 
 export interface ListAgendasParams {
   page?: number;
   pageSize?: number;
   status?: AgendaStatus | 'all';
+  publishedOnly?: boolean;
   search?: string;
   month?: string; // YYYY-MM
   sortAsc?: boolean;
@@ -25,14 +26,20 @@ export async function listAgendas(
     .select('*', { count: 'exact' })
     .order('start_date', { ascending: params.sortAsc ?? true });
 
+  if (params.publishedOnly) {
+    query = query.neq('status', 'draft');
+  }
+
   if (params.status && params.status !== 'all') {
     query = query.eq('status', params.status);
   }
   if (params.search?.trim()) {
-    const term = params.search.trim();
-    query = query.or(
-      `title.ilike.%${term}%,organizer_unit.ilike.%${term}%,location_or_platform.ilike.%${term}%`
-    );
+    const term = sanitizeSearchTerm(params.search);
+    if (term) {
+      query = query.or(
+        `title.ilike.%${term}%,organizer_unit.ilike.%${term}%,location_or_platform.ilike.%${term}%`
+      );
+    }
   }
   if (params.month) {
     const [y, m] = params.month.split('-').map(Number);
@@ -72,13 +79,16 @@ export async function listUpcomingAgendas(limit = 4): Promise<Agenda[]> {
   return (data || []) as Agenda[];
 }
 
-export async function getAgendaBySlug(slug: string): Promise<Agenda | null> {
+export async function getAgendaBySlug(
+  slug: string,
+  publishedOnly = false
+): Promise<Agenda | null> {
   const supabase = requireSupabase();
-  const { data, error } = await supabase
-    .from('agendas')
-    .select('*')
-    .eq('slug', slug)
-    .maybeSingle();
+  let query = supabase.from('agendas').select('*').eq('slug', slug);
+  if (publishedOnly) {
+    query = query.neq('status', 'draft');
+  }
+  const { data, error } = await query.maybeSingle();
 
   if (error) throw new Error(error.message);
   return (data as Agenda) || null;
@@ -135,16 +145,6 @@ export async function saveAgenda(
       throw new Error(error.message);
     }
 
-    await recordActivityLog({
-      actorId: actor.id,
-      actorName: actor.full_name,
-      actionType: 'UPDATE',
-      moduleName: 'agenda',
-      targetId: data.id,
-      targetLabel: data.title,
-      summary: `Memperbarui agenda: "${data.title}"`,
-    });
-
     return data as Agenda;
   }
 
@@ -161,23 +161,13 @@ export async function saveAgenda(
     throw new Error(error.message);
   }
 
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: 'CREATE',
-    moduleName: 'agenda',
-    targetId: data.id,
-    targetLabel: data.title,
-    summary: `Menambahkan agenda baru: "${data.title}"`,
-  });
-
   return data as Agenda;
 }
 
 export async function updateAgendaStatus(
   agenda: Agenda,
   status: AgendaStatus,
-  actor: AdminProfile
+  _actor?: AdminProfile
 ): Promise<Agenda> {
   const supabase = requireSupabase();
   const { data, error } = await supabase
@@ -188,34 +178,11 @@ export async function updateAgendaStatus(
     .single();
 
   if (error) throw new Error(error.message);
-
-  const label =
-    status === 'scheduled' ? 'Terjadwal' : status === 'completed' ? 'Selesai' : 'Dibatalkan';
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: 'STATUS_UPDATE',
-    moduleName: 'agenda',
-    targetId: agenda.id,
-    targetLabel: agenda.title,
-    summary: `Mengubah status agenda "${agenda.title}" menjadi ${label}`,
-  });
-
   return data as Agenda;
 }
 
-export async function deleteAgenda(agenda: Agenda, actor: AdminProfile): Promise<void> {
+export async function deleteAgenda(agenda: Agenda, _actor?: AdminProfile): Promise<void> {
   const supabase = requireSupabase();
   const { error } = await supabase.from('agendas').delete().eq('id', agenda.id);
   if (error) throw new Error(error.message);
-
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: 'DELETE',
-    moduleName: 'agenda',
-    targetId: agenda.id,
-    targetLabel: agenda.title,
-    summary: `Menghapus agenda: "${agenda.title}"`,
-  });
 }

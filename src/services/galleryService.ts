@@ -1,5 +1,5 @@
 import { requireSupabase } from '@/src/lib/supabase';
-import { recordActivityLog } from '@/src/services/activityLogService';
+import { sanitizeSearchTerm } from '@/src/lib/validation';
 import { deleteMediaFile, uploadMediaFile } from '@/src/services/storageService';
 import type {
   AdminProfile,
@@ -38,7 +38,10 @@ export async function listGalleryAlbums(
     query = query.eq('period_label', params.periodLabel);
   }
   if (params.search?.trim()) {
-    query = query.ilike('title', `%${params.search.trim()}%`);
+    const term = sanitizeSearchTerm(params.search);
+    if (term) {
+      query = query.ilike('title', `%${term}%`);
+    }
   }
 
   const { data, count, error } = await query.range(from, to);
@@ -161,16 +164,6 @@ export async function saveGalleryAlbum(
       throw new Error(error.message);
     }
 
-    await recordActivityLog({
-      actorId: actor.id,
-      actorName: actor.full_name,
-      actionType: 'UPDATE',
-      moduleName: 'galeri',
-      targetId: data.id,
-      targetLabel: data.title,
-      summary: `Memperbarui album galeri: "${data.title}"`,
-    });
-
     return data as GalleryAlbum;
   }
 
@@ -185,22 +178,12 @@ export async function saveGalleryAlbum(
     throw new Error(error.message);
   }
 
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: 'CREATE',
-    moduleName: 'galeri',
-    targetId: data.id,
-    targetLabel: data.title,
-    summary: `Membuat album galeri baru: "${data.title}"`,
-  });
-
   return data as GalleryAlbum;
 }
 
 export async function deleteGalleryAlbum(
   album: GalleryAlbum,
-  actor: AdminProfile
+  _actor?: AdminProfile
 ): Promise<void> {
   const supabase = requireSupabase();
   const photos = await listPhotosByAlbum(album.id);
@@ -209,22 +192,12 @@ export async function deleteGalleryAlbum(
   if (error) throw new Error(error.message);
 
   await Promise.all(photos.map((photo) => deleteMediaFile(photo.image_path)));
-
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: 'DELETE',
-    moduleName: 'galeri',
-    targetId: album.id,
-    targetLabel: album.title,
-    summary: `Menghapus album galeri: "${album.title}"`,
-  });
 }
 
 export async function uploadAlbumPhotos(
   album: GalleryAlbum,
   files: Array<{ file: File; altText: string; caption?: string }>,
-  actor: AdminProfile
+  _actor?: AdminProfile
 ): Promise<GalleryPhoto[]> {
   const supabase = requireSupabase();
   const existing = await listPhotosByAlbum(album.id);
@@ -265,23 +238,13 @@ export async function uploadAlbumPhotos(
     inserted.push(data as GalleryPhoto);
   }
 
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: 'UPLOAD_PHOTOS',
-    moduleName: 'galeri',
-    targetId: album.id,
-    targetLabel: album.title,
-    summary: `Mengunggah ${inserted.length} foto ke album: "${album.title}"`,
-  });
-
   return inserted;
 }
 
 export async function updateGalleryPhotoMeta(
   photo: GalleryPhoto,
   updates: { alt_text: string; caption: string | null; display_order: number },
-  actor: AdminProfile
+  _actor?: AdminProfile
 ): Promise<GalleryPhoto> {
   const supabase = requireSupabase();
   const { data, error } = await supabase
@@ -296,24 +259,13 @@ export async function updateGalleryPhotoMeta(
     .single();
 
   if (error) throw new Error(error.message);
-
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: 'UPDATE_PHOTO',
-    moduleName: 'galeri',
-    targetId: photo.id,
-    targetLabel: updates.alt_text,
-    summary: `Memperbarui keterangan foto galeri: "${updates.alt_text.trim()}"`,
-  });
-
   return data as GalleryPhoto;
 }
 
 export async function setAlbumCoverPhoto(
   album: GalleryAlbum,
   photo: GalleryPhoto,
-  actor: AdminProfile
+  _actor?: AdminProfile
 ): Promise<void> {
   const supabase = requireSupabase();
   const { error } = await supabase.rpc('set_album_cover_photo', {
@@ -322,22 +274,12 @@ export async function setAlbumCoverPhoto(
   });
 
   if (error) throw new Error(error.message);
-
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: 'SET_COVER',
-    moduleName: 'galeri',
-    targetId: album.id,
-    targetLabel: album.title,
-    summary: `Menetapkan foto sampul album: "${album.title}"`,
-  });
 }
 
 export async function deleteGalleryPhoto(
   album: GalleryAlbum,
   photo: GalleryPhoto,
-  actor: AdminProfile
+  _actor?: AdminProfile
 ): Promise<void> {
   const supabase = requireSupabase();
   const { error } = await supabase.from('gallery_photos').delete().eq('id', photo.id);
@@ -360,14 +302,4 @@ export async function deleteGalleryPhoto(
         .eq('id', album.id);
     }
   }
-
-  await recordActivityLog({
-    actorId: actor.id,
-    actorName: actor.full_name,
-    actionType: 'DELETE_PHOTO',
-    moduleName: 'galeri',
-    targetId: photo.id,
-    targetLabel: photo.alt_text,
-    summary: `Menghapus foto dari album "${album.title}": "${photo.alt_text}"`,
-  });
 }

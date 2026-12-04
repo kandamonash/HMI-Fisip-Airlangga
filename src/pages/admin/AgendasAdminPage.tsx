@@ -42,6 +42,7 @@ interface AgendaFormState {
 }
 
 function getStatusDisplay(status: AgendaStatus): { label: string; tone: StatusTone } {
+  if (status === 'draft') return { label: 'Draf', tone: 'warning' };
   if (status === 'scheduled') return { label: 'Terjadwal', tone: 'success' };
   if (status === 'cancelled') return { label: 'Dibatalkan', tone: 'error' };
   return { label: 'Selesai', tone: 'neutral' };
@@ -405,6 +406,7 @@ export function AgendasAdminPage() {
                   )
                 }
               >
+                <option value="draft">Draf (Belum Publikasi)</option>
                 <option value="scheduled">Terjadwal</option>
                 <option value="completed">Selesai</option>
                 <option value="cancelled">Dibatalkan</option>
@@ -524,6 +526,7 @@ export function AgendasAdminPage() {
             value: statusFilter,
             options: [
               { value: 'all', label: 'Semua Status' },
+              { value: 'draft', label: 'Draf' },
               { value: 'scheduled', label: 'Terjadwal' },
               { value: 'completed', label: 'Selesai' },
               { value: 'cancelled', label: 'Dibatalkan' },
@@ -644,6 +647,14 @@ export function AgendasAdminPage() {
                 onClick: openEditForm,
               },
               secondary: (item) => [
+                ...(item.status !== 'draft'
+                  ? [
+                      {
+                        label: 'Tandai Draf',
+                        onClick: () => void handleQuickStatus(item, 'draft'),
+                      },
+                    ]
+                  : []),
                 ...(item.status !== 'scheduled'
                   ? [
                       {

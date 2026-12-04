@@ -1,4 +1,5 @@
 import { requireSupabase } from '@/src/lib/supabase';
+import { sanitizeSearchTerm } from '@/src/lib/validation';
 import type { AdminProfile, AdminRole } from '@/src/types/models';
 
 export interface ListAdminsParams {
@@ -21,8 +22,10 @@ export async function listAdminProfiles(params: ListAdminsParams = {}): Promise<
   }
 
   if (params.search?.trim()) {
-    const term = params.search.trim();
-    query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%`);
+    const term = sanitizeSearchTerm(params.search);
+    if (term) {
+      query = query.or(`full_name.ilike.%${term}%,email.ilike.%${term}%`);
+    }
   }
 
   const { data, error } = await query;
@@ -53,6 +56,21 @@ async function invokeManageAdmin(payload: Record<string, unknown>): Promise<void
   });
 
   if (error) {
+    if (error && typeof error === 'object' && 'context' in error) {
+      const ctx = (error as { context?: unknown }).context;
+      if (ctx instanceof Response) {
+        try {
+          const json = (await ctx.clone().json()) as { error?: unknown };
+          if (typeof json?.error === 'string' && json.error.trim().length > 0) {
+            throw new Error(json.error);
+          }
+        } catch (parsedErr) {
+          if (parsedErr instanceof Error && parsedErr.message) {
+            throw parsedErr;
+          }
+        }
+      }
+    }
     throw new Error(
       error.message ||
         'Gagal terhubung ke fungsi manage-admin. Pastikan Edge Function manage-admin sudah di-deploy di Supabase.'
